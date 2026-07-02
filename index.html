@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台北捷運路線查詢</title>
+    <style>
+        :root {
+            --blue: #0070bd; --red: #e3002c; --green: #008659; --orange: #f8b61c; --brown: #9e652e; --yellow: #ffdb00;
+            --bg-body: #f0f2f5; --bg-container: #ffffff; --text-main: #333333; --text-sub: #555555;
+            --border-input: #eeeeee; --bg-input: #fafafa; --bg-dropdown: #ffffff; --border-dropdown: #dddddd;
+            --item-hover: #f5f5f5; --text-important: #000000;
+        }
+        /* 暗黑模式變數 */
+        [data-theme="dark"] {
+            --bg-body: #121212; --bg-container: #1e1e1e; --text-main: #f5f5f5; --text-sub: #aaaaaa;
+            --border-input: #333333; --bg-input: #2a2a2a; --bg-dropdown: #252525; --border-dropdown: #444444;
+            --item-hover: #333333; --text-important: #ffffff;
+        }
+
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background-color: var(--bg-body); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px 0; transition: background 0.3s, color 0.3s; }
+        .container { background: var(--bg-container); padding: 2rem; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); width: 90%; max-width: 450px; text-align: center; position: relative; transition: background 0.3s; }
+        
+        /* 標頭頂部控制區 */
+        .header-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        h2 { color: var(--text-main); margin: 0; font-size: 1.5rem; letter-spacing: 1px; flex-grow: 1; text-align: center; padding-left: 35px; }
+        .icon-btn { background: none; border: none; font-size: 1.4rem; cursor: pointer; padding: 5px; border-radius: 50%; transition: 0.2s; display: flex; align-items: center; justify-content: center; color: var(--text-main); width: 35px; height: 35px; }
+        .icon-btn:hover { background: var(--item-hover); transform: scale(1.1); }
+
+        .input-group { margin-bottom: 1.2rem; text-align: left; position: relative; }
+        label { display: block; margin-bottom: 0.5rem; color: var(--text-sub); font-weight: bold; }
+        
+        /* 輸入框樣式 */
+        input.station-search { width: 100%; padding: 12px; border-radius: 10px; border: 2px solid var(--border-input); font-size: 1rem; background-color: var(--bg-input); color: var(--text-main); outline: none; box-sizing: border-box; transition: 0.2s; }
+        input.station-search:focus { border-color: #aaa; }
+        
+        /* 自訂智慧下拉選單選單容器 */
+        .custom-dropdown { 
+            position: absolute; width: 100%; max-height: 250px; overflow-y: auto; 
+            background: var(--bg-dropdown); border: 1px solid var(--border-dropdown); border-radius: 10px; 
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15); z-index: 100; display: none; margin-top: 5px;
+        }
+        
+        /* 線路分組標頭樣式 */
+        .dropdown-group-header { padding: 6px 12px; font-size: 0.8rem; font-weight: bold; color: white; position: sticky; top: 0; z-index: 10; }
+        .dropdown-item { padding: 10px 12px; cursor: pointer; display: flex; align-items: center; font-size: 0.95rem; background: var(--bg-dropdown); color: var(--text-main); }
+        .dropdown-item:hover { background-color: var(--item-hover); }
+        
+        /* 線路顏色背景與標籤 */
+        .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; color: white; font-size: 0.75rem; font-weight: bold; margin-right: 8px; min-width: 45px; text-align: center; }
+        .bg-blue { background-color: var(--blue); }
+        .bg-red { background-color: var(--red); }
+        .bg-green { background-color: var(--green); }
+        .bg-orange { background-color: var(--orange); }
+        .bg-brown { background-color: var(--brown); }
+        .bg-yellow { background-color: #e6c200; color: #000; }
+        
+        /* 一鍵對調按鈕樣式 */
+        .swap-btn {
+            position: absolute; right: 15px; top: 88px; width: 35px; height: 35px; 
+            background: #2c3e50; color: white; border: none; border-radius: 50%; 
+            font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; 
+            justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.2); 
+            z-index: 10; transition: 0.2s;
+        }
+        .swap-btn:hover { background: #1a252f; transform: scale(1.1); }
+        [data-theme="dark"] .swap-btn { background: #444; color: #fff; }
+        [data-theme="dark"] .swap-btn:hover { background: #555; }
+        
+        button.calc-btn { width: 100%; padding: 15px; border: none; border-radius: 10px; background: #2c3e50; color: white; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 1rem; }
+        button.calc-btn:hover { background: #1a252f; transform: translateY(-2px); }
+        [data-theme="dark"] button.calc-btn { background: #3a506b; }
+        [data-theme="dark"] button.calc-btn:hover { background: #486581; }
+        
+        /* 查詢結果區塊樣式 */
+        #result { margin-top: 1.5rem; padding: 20px; border-radius: 15px; display: none; text-align: left; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .success { background: #e8f5e9; border-left: 8px solid #4caf50; color: #2e7d32; }
+        .transfer { background: #fff3e0; border-left: 8px solid #ff9800; color: #e65100; }
+        [data-theme="dark"] .success { background: #1b2e1e; color: #a5d6a7; border-left-color: #4caf50; }
+        [data-theme="dark"] .transfer { background: #2e2417; color: #ffcc80; border-left-color: #ff9800; }
+        
+        .time-badge { font-weight: bold; font-size: 1.4rem; color: #d32f2f; }
+        [data-theme="dark"] .time-badge { color: #ff8a80; }
+        
+        /* 防呆提示看板樣式 */
+        .alert-board { background: #fff5f5; border: 1px solid #ffccd2; border-radius: 8px; padding: 10px; margin: 10px 0; font-size: 0.88rem; color: #c53030; line-height: 1.4; }
+        [data-theme="dark"] .alert-board { background: #2d1f1f; border-color: #633333; color: #ff8a80; }
+        
+        /* 導引步驟流程樣式 */
+        .flow-container { margin-top: 15px; border-top: 1px dashed #ccc; padding-top: 15px; }
+        [data-theme="dark"] .flow-container { border-top-color: #444; }
+        .step { position: relative; padding-left: 25px; margin-bottom: 12px; font-size: 0.95rem; line-height: 1.4; color: var(--text-sub); }
+        .step::before { content: '•'; position: absolute; left: 5px; top: -2px; font-size: 1.5rem; color: var(--text-sub); }
+        .step-important { font-weight: bold; color: var(--text-important); }
+        
+        /* 文字線路顏色 */
+        .line-lbl { font-weight: bold; }
+        .lbl-blue { color: var(--blue); }
+        .lbl-red { color: var(--red); }
+        .lbl-green { color: var(--green); }
+        .lbl-orange { color: var(--orange); }
+        .lbl-brown { color: var(--brown); }
+        .lbl-yellow { color: #b89b00; }
+        [data-theme="dark"] .lbl-yellow { color: #ffd700; }
+        .lbl-walk { color: var(--text-sub); font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 頂部控制面板 -->
+    <div class="header-controls">
+        <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="切換深淺模式">🌙</button>
+        <h2>🚊 台北捷運路線查詢</h2>
+    </div>
+    
+    <!-- 一鍵對調按鈕 -->
+    <button class="swap-btn" onclick="swapStations()" title="對調起訖站">⇅</button>
+
+    <div class="input-group">
+        <label>📍 起點車站</label>
+        <input type="text" id="startStation" class="station-search" placeholder="請輸入或選擇起點站" autocomplete="off">
+        <div id="startDropdown" class="custom-dropdown"></div>
+    </div>
+
+    <div class="input-group">
+        <label>🏁 終點車站</label>
+        <input type="text" id="endStation" class="station-search" placeholder="請輸入或選擇終點站" autocomplete="off">
+        <div id="endDropdown" class="custom-dropdown"></div>
+    </div>
+
+    <button class="calc-btn" onclick="checkRoute()">即時規劃行程</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    const metroNetwork = {
+        '板南線(藍)': { class: 'bg-blue', prefix: '藍線', stations: ['頂埔', '永寧', '土城', '海山', '亞東醫院', '府中', '板橋', '新埔', '江子翠', '龍山寺', '西門', '台北車站', '善導寺', '忠孝新生', '忠孝復興', '忠孝敦化', '國父紀念館', '市政府', '永春', '後山埤', '昆陽', '南港', '南港展覽館'] },
+        '淡水信義線(紅)': { class: 'bg-red', prefix: '紅線', stations: ['淡水', '紅樹林', '竹圍', '關渡', '忠義', '復興崗', '北投', '奇岩', '唭哩岸', '石牌', '明德', '芝山', '士林', '劍潭', '圓山', '民權西路', '雙連', '中山', '台北車站', '台大醫院', '中正紀念堂', '東門', '大安森林公園', '大安', '信義安和', '台北101/世貿', '象山'] },
+        '松山新店線(綠)': { class: 'bg-green', prefix: '綠線', stations: ['松山', '南京三民', '台北小巨蛋', '南京復興', '松江南京', '中山', '北門', '西門', '小南門', '中正紀念堂', '古亭', '台電大樓', '公館', '萬隆', '景美', '大坪林', '七張', '新店區公所', '新店'] },
+        '中和新蘆線(橘)': { class: 'bg-orange', prefix: '橘線', stations: ['迴龍', '丹鳳', '輔大', '新莊', '頭前庄', '先嗇宮', '三重', '菜寮', '台北橋', '大橋頭', '民權西路', '中山國小', '行天宮', '松江南京', '忠孝新生', '東門', '古亭', '頂溪', '永安市場', '景安', '南勢角', '蘆洲', '三民高中', '徐匯中學', '三和國中', '三重國小'] },
+        '文湖線(棕)': { class: 'bg-brown', prefix: '棕線', stations: ['動物園', '木柵', '萬芳社區', '萬芳醫院', '辛亥', '麟光', '六張犁', '科技大樓', '大安', '忠孝復興', '南京復興', '中山國中', '松山機場', '大直', '劍南路', '西湖', '港墘', '文德', '內湖', '大湖公園', '葫洲', '東湖', '南港軟體園區', '南港展覽館'] },
+        '環狀線(黃)': { class: 'bg-yellow', prefix: '黃線', stations: ['大坪林', '十四張', '秀朗橋', '景平', '景安', '中和', '橋和', '中原', '板新', '板橋', '新埔民生', '頭前庄', '幸福', '新北產業園區'] },
+        '支線(其他)': { class: 'bg-brown', prefix: '支線', stations: ['新北投', '小碧潭'] }
+    };
+
+    const lineClassMap = {
+        '板南線(藍)': 'lbl-blue', '淡水信義線(紅)': 'lbl-red', '松山新店線(綠)': 'lbl-green',
+        '中和新蘆線(橘)': 'lbl-orange', '文湖線(棕)': 'lbl-brown', '環狀線(黃)': 'lbl-yellow',
+        '支線(其他)': 'lbl-brown', '👣 站外轉乘通道': 'lbl-walk'
+    };
+
+    let graph = {};
+    function buildGraph() {
+        for (let line in metroNetwork) {
+            let stations = metroNetwork[line].stations;
+            let actualLineName = line === '支線(其他)' ? '文湖線(棕)' : line;
+            for (let i = 0; i < stations.length; i++) {
+                let station = stations[i];
+                if (!graph[station]) graph[station] = [];
+                if (line === '支線(其他)') {
+                    if (station === '新北投') graph[station].push({to: '北投', line: '淡水信義線(紅)'}), graph['北投'].push({to: '新北投', line: '淡水信義線(紅)'});
+                    if (station === '小碧潭') graph[station].push({to: '七張', line: '松山新店線(綠)'}), graph['七張'].push({to: '小碧潭', line: '松山新店線(綠)'});
+                    continue;
+                }
+                if (i > 0) graph[station].push({to: stations[i-1], line: actualLineName});
+                if (i < stations.length - 1) graph[station].push({to: stations[i+1], line: actualLineName});
+            }
+        }
+        if (graph['大橋頭'] && graph['三重國小']) {
+            graph['大橋頭'].push({to: '三重國小', line: 'Keep line'});
+            graph['三重國小'].push({to: '大橋頭', line: '中和新蘆線(橘)'});
+        }
+        if (graph['新埔'] && graph['新埔民生']) {
+            graph['新埔'].push({to: '新埔民生', line: '👣 站外轉乘通道'});
+            graph['新埔民生'].push({to: '新埔', line: '👣 站外轉乘通道'});
+        }
+    }
+    buildGraph();
+
+    // 🌙/☀️ 切換暗黑模式主題
+    function toggleTheme() {
+        const body = document.documentElement;
+        const themeBtn = document.getElementById('themeBtn');
+        if (body.getAttribute('data-theme') === 'dark') {
+            body.removeAttribute('data-theme');
+            themeBtn.innerText = '🌙';
+        } else {
+            body.setAttribute('data-theme', 'dark');
+            themeBtn.innerText = '☀️';
+        }
+    }
+
+    function setupSmartDropdown(inputId, dropdownId) {
+        const input = document.getElementById(inputId);
+        const dropdown = document.getElementById(dropdownId);
+
+        function renderDropdown(filterText) {
+            dropdown.innerHTML = '';
+            let hasAnyMatch = false;
+
+            for (let lineName in metroNetwork) {
+                let groupData = metroNetwork[lineName];
+                let filteredStations = groupData.stations.filter(station => 
+                    station.includes(filterText) || (filterText === '北車' && station === '台北車站')
+                );
+
+                if (filteredStations.length > 0) {
+                    hasAnyMatch = true;
+                    let header = document.createElement('div');
+                    header.className = `dropdown-group-header ${groupData.class}`;
+                    header.innerText = lineName;
+                    dropdown.appendChild(header);
+
+                    filteredStations.forEach(station => {
+                        let row = document.createElement('div');
+                        row.className = 'dropdown-item';
+                        row.innerHTML = `<span class="badge ${groupData.class}">${groupData.prefix}</span> <span>${station}</span>`;
+                        row.onmousedown = () => { input.value = station; dropdown.style.display = 'none'; };
+                        dropdown.appendChild(row);
+                    });
+                }
+            }
+            dropdown.style.display = hasAnyMatch ? 'block' : 'none';
+        }
+
+        input.onfocus = () => renderDropdown(input.value.trim());
+        input.oninput = () => renderDropdown(input.value.trim());
+        input.onblur = () => setTimeout(() => dropdown.style.display = 'none', 200);
+    }
+
+    setupSmartDropdown('startStation', 'startDropdown');
+    setupSmartDropdown('endStation', 'endDropdown');
+
+    function swapStations() {
+        const start = document.getElementById('startStation').value;
+        const end = document.getElementById('endStation').value;
+        document.getElementById('startStation').value = end;
+        document.getElementById('endStation').value = start;
+        if(start && end) checkRoute();
+    }
+
+    function findShortestPath(start, end) {
+        if (start === end) return [];
+        let queue = [{ cost: 0, current: start, line: null, path: [] }];
+        let bestCosts = {};
+        
+        while (queue.length > 0) {
+            queue.sort((a, b) => a.cost - b.cost);
+            let { cost, current, line, path } = queue.shift();
+            if (current === end) return path;
+            
+            let state = current + '_' + line;
+            if (bestCosts[state] !== undefined && bestCosts[state] <= cost) continue;
+            bestCosts[state] = cost;
+            
+            let neighbors = graph[current] || [];
+            for (let i = 0; i < neighbors.length; i++) {
+                let nextSt = neighbors[i].to;
+                let nextLine = neighbors[i].line;
+                let penalty = (line !== null && line !== nextLine) ? 21 : 1; 
+                
+                queue.push({ cost: cost + penalty, current: nextSt, line: nextLine, path: [...path, { from: current, to: nextSt, line: nextLine }] });
+            }
+        }
+        return null;
+    }
+
+    function checkRoute() {
+        const start = document.getElementById('startStation').value.trim();
+        const end = document.getElementById('endStation').value.trim();
+        const resultDiv = document.getElementById('result');
+
+        if (!start || !end) { alert('請完整輸入或選擇車站'); return; }
+        if (start === end) { alert('起點與終點不能相同'); return; }
+        if (!graph[start] || !graph[end]) { alert('請輸入正確的台北捷運站名（例如：西門）'); return; }
+
+        let path = findShortestPath(start, end);
+        if (!path || path.length === 0) { alert('查無路徑'); return; }
+
+        resultDiv.style.display = 'block';
+        let waitTime = Math.floor(Math.random() * 5) + 1;
+        let totalStations = path.length;
+        let currentLine = path[0].line;
+        let transferCount = 0;
+
+        let alertMessages = [];
+        const luzhouBranch = ['蘆洲', '三民高中', '徐匯中學', '三和國中', '三重國小'];
+        const huilongBranch = ['迴龍', '丹鳳', '輔大', '新莊', '頭前庄', '先嗇宮', '三重', '菜寮', '台北橋'];
+
+        if (luzhouBranch.includes(end)) {
+            alertMessages.push(`🔸 <b>橘線乘車注意</b>：您的目的地為蘆洲線，請於月台確認並搭乘<b>【往蘆洲】</b>的列車，請勿搭乘往迴龍的列車。若不慎搭錯，請記得在「大橋頭站」下車等候下一班。`);
+        } else if (huilongBranch.includes(end)) {
+            alertMessages.push(`🔸 <b>橘線乘車注意</b>：您的目的地為迴龍線，請於月台確認並搭乘<b>【往迴龍】</b>的列車，請勿搭乘往蘆洲的列車。若不慎搭錯，請記得在「大橋頭站」下車等候下一班。`);
+        }
+
+        if (currentLine === '淡水信義線(紅)' && ['淡水', '紅樹林', '竹圍', '關渡', '忠義', '復興崗', '北投'].includes(end)) {
+            alertMessages.push(`⚠️ <b>區間車提醒</b>：請勿搭乘「往大安/象山-北投」區間車，請選擇「往淡水」之普通車。`);
+        }
+        if (currentLine === '板南線(藍)' && ['頂埔', '永寧', '土城', '海山'].includes(end)) {
+            alertMessages.push(`⚠️ <b>區間車提醒</b>：請勿搭乘「往亞東醫院」之區間車，請選擇「往頂埔」之列車。`);
+        }
+
+        let alertHtml = alertMessages.length > 0 ? `<div class="alert-board">${alertMessages.join('<br>')}</div>` : '';
+
+        let stepsHtml = [];
+        stepsHtml.push(`<div class="step">從 <span class="step-important">【${start}】</span> 搭乘 <span class="line-lbl ${lineClassMap[currentLine]}">${currentLine}</span></div>`);
+
+        for (let i = 1; i < path.length; i++) {
+            if (path[i].line !== currentLine) {
+                transferCount++;
+                currentLine = path[i].line;
+                if (currentLine === '👣 站外轉乘通道') {
+                    stepsHtml.push(`<div class="step">⚠️ 在 <span class="step-important">【${path[i].from}】</span> 刷卡出站，經由 <span class="line-lbl ${lineClassMap[currentLine]}">${currentLine}</span> 步行換線</div>`);
+                } else {
+                    stepsHtml.push(`<div class="step">🔄 在 <span class="step-important">【${path[i].from}】</span> 站內轉乘，改搭乘 <span class="line-lbl ${lineClassMap[currentLine]}">${currentLine}</span></div>`);
+                }
+            }
+        }
+        stepsHtml.push(`<div class="step">抵達 <span class="step-important">【${end}】</span></div>`);
+
+        let travelTime = Math.round(totalStations * 2.5 + transferCount * 4);
+
+        if (transferCount === 0) {
+            resultDiv.className = 'success';
+            resultDiv.innerHTML = `✅ <b>路徑規劃成功</b><br>建議方式：搭乘單一線路直達 (共 ${totalStations} 站)<br>下一班車：<span class="time-badge">${waitTime}</span> 分鐘<br>預估總車程：${travelTime} 分鐘`;
+        } else {
+            resultDiv.className = 'transfer';
+            resultDiv.innerHTML = `⚠️ <b>建議轉乘規劃</b><br>建議方式：需經由中轉站換線 (共 ${totalStations} 站，轉乘 ${transferCount} 次)<br>下一班車：<span class="time-badge">${waitTime}</span> 分鐘<br>預估總車程：${travelTime} 分鐘`;
+        }
+
+        resultDiv.innerHTML += `${alertHtml}<div class="flow-container">${stepsHtml.join('')}</div>`;
+    }
+</script>
+
+</body>
+</html>
